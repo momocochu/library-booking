@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>圖書館閱讀課節次填寫系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; }
+        .slot-available:hover { background-color: #f0fdf4; border-color: #86efac; cursor: pointer; }
+        .slot-full { background-color: #f1f5f9; cursor: not-allowed; opacity: 0.7; }
+        ::-webkit-scrollbar { height: 8px; width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 p-4 md:p-8 bg-slate-50">
+
+    <nav id="navbar" class="hidden max-w-6xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-6 flex justify-between items-center transition-all">
+        <div class="flex items-center gap-2 font-bold text-slate-700">
+            <i data-lucide="user" class="text-blue-600"></i>
+            <span id="currentUserDisplay">管理員</span>
+        </div>
+        <div class="flex gap-3">
+            <button id="navAdminBtn" onclick="switchView('admin')" class="hidden px-4 py-2 rounded-lg text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors">後台管理</button>
+            <button id="navScheduleBtn" onclick="switchView('schedule')" class="hidden px-4 py-2 rounded-lg text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors">課表預約</button>
+            <button onclick="logout()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">登出</button>
+        </div>
+    </nav>
+    <!-- 登入畫面 -->
+    <div id="loginView" class="max-w-md mx-auto mt-12 md:mt-20 bg-white rounded-2xl shadow-sm border border-slate-200 p-8 transition-all">
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+                <i data-lucide="book-open" class="w-8 h-8"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-slate-800">圖書館閱讀課節次填寫系統</h2>
+            <p class="text-slate-500 mt-2 text-sm leading-relaxed">請輸入您的帳號密碼登入<br><span class="text-blue-600 font-medium bg-blue-50 px-2 py-1 rounded mt-1 inline-block">※ 老師的登入帳號與密碼皆為「班級名稱」(如: 101)</span></p>
+        </div>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">帳號 (班級)</label>
+                <input type="text" id="loginUsername" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="管理員: admin / 教師: 101">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">密碼</label>
+                <input type="password" id="loginPassword" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="密碼同班級帳號" onkeypress="if(event.key==='Enter') login()">
+            </div>
+            <button onclick="login()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold shadow-sm hover:shadow transition-all mt-6">登入系統</button>
+        </div>
+    </div>
+
+    <div id="adminView" class="hidden max-w-6xl mx-auto space-y-6 transition-all">
+        <!-- 系統時間設定區塊 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden p-6">
+            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2 mb-4">
+                <i data-lucide="clock" class="text-blue-600"></i>
+                預約開放時間設定
+            </h2>
+            <div class="flex flex-col md:flex-row gap-4 items-start md:items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">設定系統開放預約之時間</label>
+                    <input type="datetime-local" id="openTimeInput" class="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none min-w-[250px]">
+                </div>
+                <button onclick="saveOpenTime()" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition-colors">儲存開放時間</button>
+            </div>
+            <p class="mt-2 text-sm text-slate-500 ml-1">※ 設定後，老師必須等待到該時間點才能點擊預約格子。</p>
+        </div>
+
+        <!-- 帳號管理區塊 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-6 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="users" class="text-blue-600"></i>
+                    教師帳號管理
+                </h2>
+            </div>
+            <div class="p-6 flex flex-col md:flex-row gap-6">
+                <div class="w-full md:w-1/3 bg-white shadow-sm p-6 rounded-xl border border-slate-200 h-fit">
+                    <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2">
+                        <i data-lucide="user-plus" class="w-5 h-5 text-slate-400"></i> 新增教師帳號
+                    </h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">登入帳號 (即班級名稱)</label>
+                            <input type="text" id="newUsername" placeholder="例如: 201" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">登入密碼</label>
+                            <input type="text" id="newPassword" placeholder="設定密碼 (如: 123)" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">顯示名稱</label>
+                            <input type="text" id="newName" placeholder="例如: 201班" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <button onclick="addTeacher()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors mt-2">新增帳號</button>
+                    </div>
+                </div>
+                <div class="w-full md:w-2/3 border border-slate-200 rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto max-h-[500px]">
+                        <table class="w-full text-left border-collapse min-w-[500px]">
+                            <thead class="sticky top-0 bg-slate-50 z-10 shadow-sm">
+                                <tr class="text-slate-600 text-sm border-b border-slate-200">
+                                    <th class="p-4 font-medium">帳號 (班級)</th>
+                                    <th class="p-4 font-medium">密碼</th>
+                                    <th class="p-4 font-medium">顯示名稱</th>
+                                    <th class="p-4 font-medium">權限</th>
+                                    <th class="p-4 font-medium text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="userTableBody" class="bg-white">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 課表預約畫面 -->
+    <div id="scheduleView" class="hidden max-w-6xl mx-auto transition-all">
+        <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-3">
+                    <h1 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="calendar-check" class="text-blue-600"></i>
+                        圖書館閱讀課節次填寫系統
+                    </h1>
+                    <span class="flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shadow-sm whitespace-nowrap">
+                        <i data-lucide="cloud-lightning" class="w-3.5 h-3.5"></i> 雲端即時同步
+                    </span>
+                </div>
+                <p class="text-slate-500 mt-2 text-sm flex items-center gap-1">
+                    <i data-lucide="info" class="w-4 h-4"></i> 請點選下方課表進行預約。每節課最多 2 個班，每班限預約 1 節。
+                </p>
+                <p id="scheduleOpenTimeNotice" class="text-amber-600 font-bold mt-2 text-sm hidden flex items-center gap-1">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    系統預約開放時間：<span id="openTimeDisplay"></span>
+                </p>
+            </div>
+            
+            <div id="bookingClassContainer" class="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100 relative z-10">
+                <label class="font-medium text-blue-800 whitespace-nowrap">您的班級：</label>
+                <div id="bookingClassDisplay" class="px-5 py-2 bg-white rounded-lg border border-blue-200 text-blue-700 font-bold min-w-[100px] text-center shadow-sm text-lg">
+                    -
+                </div>
+            </div>
+        </header>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[800px]">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                            <th class="p-4 w-16 text-center border-r border-slate-200">節次</th>
+                            <th class="p-4 w-36 text-center border-r border-slate-200">時間</th>
+                            <th class="p-4 text-center w-[14%]">星期一</th>
+                            <th class="p-4 text-center w-[14%]">星期二</th>
+                            <th class="p-4 text-center w-[14%]">星期三</th>
+                            <th class="p-4 text-center w-[14%]">星期四</th>
+                            <th class="p-4 text-center w-[14%]">星期五</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 -->
+    <div id="messageModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] hidden flex items-center justify-center z-50 transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-11/12 max-w-sm p-6 transform scale-95 transition-transform" id="modalContent">
+            <div class="flex items-center gap-3 mb-4">
+                <div id="modalIconContainer" class="w-12 h-12 rounded-full flex items-center justify-center shrink-0"></div>
+                <h3 id="modalTitle" class="text-xl font-bold text-slate-800">提示</h3>
+            </div>
+            <p id="modalMessage" class="text-slate-600 mb-8 leading-relaxed">訊息內容</p>
+            <div class="flex justify-end gap-3">
+                <button id="modalCancelBtn" class="hidden px-5 py-2.5 rounded-lg font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">取消</button>
+                <button id="modalOkBtn" class="px-5 py-2.5 rounded-lg font-medium text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition-colors">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase 模組 (可跨電腦即時同步) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 將函數綁定至 window 供 HTML 事件呼叫
+        window.login = login;
+        window.logout = logout;
+        window.switchView = switchView;
+        window.addTeacher = addTeacher;
+        window.deleteUser = deleteUser;
+        window.saveOpenTime = saveOpenTime;
+        window.closeModal = closeModal;
+
+        lucide.createIcons();
+
+        const DAYS = ['星期一', '星期二', '星期三', '星期四', '星期五'];
+        const PERIODS = [
+            { name: '1', time: '08:45 - 09:25' }, { name: '2', time: '09:35 - 10:15' },
+            { name: '3', time: '10:30 - 11:10' }, { name: '4', time: '11:20 - 12:00' },
+            { name: '5', time: '13:10 - 13:50' }, { name: '6', time: '14:00 - 14:40' },
+            { name: '7', time: '14:50 - 15:30' }
+        ];
+        const MAX_CLASSES_PER_SLOT = 2;
+        const DISABLED_SLOTS = ['3-0', '2-4', '2-5', '2-6'];
+
+        let users = [{ username: 'admin', password: '123', role: 'admin', name: '系統管理員' }];
+        const classConfig = [
+            { grade: 1, count: 6 }, { grade: 2, count: 8 }, { grade: 3, count: 10 },
+            { grade: 4, count: 10 }, { grade: 5, count: 10 }, { grade: 6, count: 11 }
+        ];
+        classConfig.forEach(config => {
+            for (let i = 1; i <= config.count; i++) {
+                const classNum = `${config.grade}${i.toString().padStart(2, '0')}`;
+                users.push({ username: classNum, password: classNum, role: 'teacher', name: `${classNum}班` });
+            }
+        });
+
+        let currentUser = null;
+        let scheduleData = {}; 
+        let registeredClasses = new Map(); 
+        let openTime = 0; 
+
+        const scheduleBody = document.getElementById('scheduleBody');
+        const loginView = document.getElementById('loginView');
+        const adminView = document.getElementById('adminView');
+        const scheduleView = document.getElementById('scheduleView');
+
+        // --- Firebase 雲端同步設定 ---
+        const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+        let db = null;
+        let firebaseUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'library-app-id';
+
+        if (firebaseConfigStr) {
+            try {
+                const firebaseConfig = JSON.parse(firebaseConfigStr);
+                if (Object.keys(firebaseConfig).length > 0) {
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    const initAuth = async () => {
+                        try {
+                            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                await signInWithCustomToken(auth, __initial_auth_token);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        } catch(e) { console.error("Firebase登入失敗", e); }
+                    };
+                    initAuth();
+
+                    onAuthStateChanged(auth, (user) => {
+                        firebaseUser = user;
+                        if (user) setupRealtimeSync();
+                    });
+                }
+            } catch (e) { console.warn("Firebase 初始化跳過", e); }
+        }
+
+        function setupRealtimeSync() {
+            if (!firebaseUser || !db) return;
+            
+            // 監聽課表
+            const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'library', 'schedule');
+            onSnapshot(scheduleRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    scheduleData = snapshot.data().data || {};
+                    registeredClasses.clear();
+                    for (const [slotId, classes] of Object.entries(scheduleData)) {
+                        classes.forEach(c => registeredClasses.set(c.className, slotId));
+                    }
+                    if (!scheduleView.classList.contains('hidden')) renderTable();
+                }
+            });
+
+            // 監聽帳號
+            const usersRef = doc(db, 'artifacts', appId, 'public', 'data', 'library', 'users');
+            onSnapshot(usersRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    users = snapshot.data().data || users;
+                    if (!adminView.classList.contains('hidden')) renderUserTable();
+                } else {
+                    setDoc(usersRef, { data: users });
+                }
+            });
+
+            // 監聽開放時間設定
+            const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'library', 'settings');
+            onSnapshot(settingsRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    openTime = snapshot.data().openTime || 0;
+                    updateOpenTimeUI();
+                }
+            });
+        }
+
+        async function saveScheduleToDB() {
+            if (firebaseUser && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'library', 'schedule'), { data: scheduleData });
+            }
+        }
+
+        async function saveUsersToDB() {
+            if (firebaseUser && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'library', 'users'), { data: users });
+            }
+        }
+
+        async function saveOpenTime() {
+            const val = document.getElementById('openTimeInput').value;
+            if (!val) return showModal('提示', '請選擇時間！', 'warning');
+            
+            openTime = new Date(val).getTime();
+            if (firebaseUser && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'library', 'settings'), { openTime });
+            }
+            showModal('成功', `已儲存設定！`, 'success');
+        }
+
+        function updateOpenTimeUI() {
+            if (openTime > 0) {
+                const tzoffset = (new Date()).getTimezoneOffset() * 60000;
+                const localISOTime = (new Date(openTime - tzoffset)).toISOString().slice(0, 16);
+                document.getElementById('openTimeInput').value = localISOTime;
+                document.getElementById('scheduleOpenTimeNotice').classList.remove('hidden');
+                document.getElementById('openTimeDisplay').textContent = new Date(openTime).toLocaleString();
+            }
+        }
+
+        function init() {
+            switchView('login');
+            renderUserTable();
+        }
+
+        function login() {
+            const userVal = document.getElementById('loginUsername').value.trim();
+            const passVal = document.getElementById('loginPassword').value.trim();
+            const user = users.find(u => u.username === userVal && u.password === passVal);
+            
+            if (user) {
+                currentUser = user;
+                document.getElementById('currentUserDisplay').textContent = `${user.name} (${user.role === 'admin' ? '管理員' : '班級'})`;
+                document.getElementById('loginUsername').value = '';
+                document.getElementById('loginPassword').value = '';
+                
+                if (user.role === 'admin') switchView('admin');
+                else switchView('schedule');
+                
+                renderTable();
+            } else {
+                showModal('登入失敗', '帳號或密碼錯誤。', 'error');
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            switchView('login');
+        }
+
+        function switchView(viewName) {
+            loginView.classList.add('hidden');
+            adminView.classList.add('hidden');
+            scheduleView.classList.add('hidden');
+            document.getElementById('navbar').classList.add('hidden');
+            document.getElementById('navAdminBtn').classList.add('hidden');
+            document.getElementById('navScheduleBtn').classList.add('hidden');
+
+            if (viewName === 'login') {
+                loginView.classList.remove('hidden');
+            } else {
+                document.getElementById('navbar').classList.remove('hidden');
+                if (currentUser && currentUser.role === 'admin') {
+                    document.getElementById('navAdminBtn').classList.remove('hidden');
+                    document.getElementById('navScheduleBtn').classList.remove('hidden');
+                    document.getElementById('bookingClassContainer').classList.add('hidden');
+                } else {
+                    document.getElementById('bookingClassContainer').classList.remove('hidden');
+                    if(currentUser) document.getElementById('bookingClassDisplay').textContent = currentUser.username;
+                }
+                
+                if (viewName === 'admin' && currentUser?.role === 'admin') {
+                    adminView.classList.remove('hidden');
+                    renderUserTable();
+                } else {
+                    scheduleView.classList.remove('hidden');
+                    renderTable();
+                }
+            }
+            setTimeout(() => lucide.createIcons(), 0);
+        }
+
+        function renderUserTable() {
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '';
+            users.forEach((u) => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition-colors';
+                tr.innerHTML = `
+                    <td class="p-4 text-slate-700 font-medium">${u.username}</td>
+                    <td class="p-4 text-slate-500 font-mono text-sm">${u.password}</td>
+                    <td class="p-4 text-slate-700">${u.name}</td>
+                    <td class="p-4"><span class="px-3 py-1 rounded-full text-xs font-bold ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-emerald-100 text-emerald-700'}">${u.role === 'admin' ? '管理員' : '教師'}</span></td>
+                    <td class="p-4 text-center">${u.username !== 'admin' ? `<button onclick="deleteUser('${u.username}')" class="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50"><i data-lucide="trash-2" class="w-5 h-5"></i></button>` : ''}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function addTeacher() {
+            const u = document.getElementById('newUsername').value.trim();
+            const p = document.getElementById('newPassword').value.trim();
+            let n = document.getElementById('newName').value.trim();
+            if (!u || !p) return showModal('警告', '請填寫完整', 'warning');
+            if (users.find(user => user.username === u)) return showModal('錯誤', '帳號已存在', 'error');
+            if (!n) n = u; 
+            users.push({ username: u, password: p, name: n, role: 'teacher' });
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('newName').value = '';
+            renderUserTable();
+            saveUsersToDB();
+        }
+
+        function deleteUser(username) {
+            users = users.filter(u => u.username !== username);
+            renderUserTable();
+            saveUsersToDB();
+        }
+
+        function renderTable() {
+            scheduleBody.innerHTML = '';
+            PERIODS.forEach((period, pIndex) => {
+                if (pIndex === 4) {
+                    const dividerTr = document.createElement('tr');
+                    dividerTr.innerHTML = `<td colspan="7" class="bg-slate-100/60 text-center py-3 text-sm text-slate-500 font-bold tracking-[0.5em] border-y border-slate-200"><div class="flex items-center justify-center gap-2"><i data-lucide="coffee" class="w-4 h-4"></i> 午 休 時 間</div></td>`;
+                    scheduleBody.appendChild(dividerTr);
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-slate-200 last:border-0 hover:bg-slate-50/50 transition-colors';
+                tr.innerHTML = `<td class="p-4 border-r border-slate-200 text-center font-bold text-slate-700 bg-white relative z-10">${period.name}</td>
+                                <td class="p-4 border-r border-slate-200 text-center text-sm font-medium text-slate-500 bg-white relative z-10 whitespace-nowrap">${period.time}</td>`;
+
+                DAYS.forEach((day, dIndex) => {
+                    const td = document.createElement('td');
+                    const slotId = `${dIndex}-${pIndex}`;
+                    const isDisabled = DISABLED_SLOTS.includes(slotId);
+                    const bookedClasses = scheduleData[slotId] || [];
+                    const isFull = bookedClasses.length >= MAX_CLASSES_PER_SLOT;
+
+                    if (isDisabled) {
+                        td.className = 'p-3 border-r border-slate-200 bg-slate-100 cursor-not-allowed last:border-0 relative';
+                        td.style.backgroundImage = 'repeating-linear-gradient(45deg, #e2e8f0 0, #e2e8f0 1px, transparent 0, transparent 50%)';
+                        td.style.backgroundSize = '10px 10px';
+                        td.innerHTML = `<div class="flex flex-col gap-2 min-h-[65px] justify-center items-center"><div class="flex items-center justify-center w-full max-w-[140px] bg-white/80 backdrop-blur-sm text-slate-500 px-3 py-1.5 rounded-lg text-sm font-bold border border-slate-300 shadow-sm">不開放</div></div>`;
+                    } else {
+                        td.className = `p-3 border-r border-slate-100 last:border-0 transition-all duration-200 ${isFull ? 'slot-full' : 'slot-available bg-white'}`;
+                        const contentDiv = document.createElement('div');
+                        contentDiv.className = 'flex flex-col gap-2 min-h-[65px] justify-center items-center';
+
+                        if (bookedClasses.length > 0) {
+                            bookedClasses.forEach(booking => {
+                                const badge = document.createElement('div');
+                                badge.className = 'flex items-center justify-between w-full max-w-[140px] bg-blue-50 text-blue-800 px-3 py-1.5 rounded-lg text-sm font-bold border border-blue-200 shadow-sm relative group hover:bg-blue-100 transition-colors';
+                                badge.innerHTML = `<span class="truncate mr-2">${booking.className}</span>`;
+                                
+                                const canDelete = currentUser && (currentUser.role === 'admin' || currentUser.username === booking.teacherId);
+                                if (canDelete) {
+                                    const deleteBtn = document.createElement('button');
+                                    deleteBtn.className = 'text-blue-400 hover:text-red-500 p-1 rounded-md relative z-10';
+                                    deleteBtn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i>';
+                                    deleteBtn.onclick = (e) => {
+                                        e.stopPropagation();
+                                        confirmRemoveBooking(booking.className, slotId);
+                                    };
+                                    badge.appendChild(deleteBtn);
+                                }
+                                contentDiv.appendChild(badge);
+                            });
+                        }
+                        const statusText = document.createElement('div');
+                        statusText.className = `text-xs font-bold tracking-wide mt-1 ${isFull ? 'text-red-400' : 'text-emerald-500'}`;
+                        statusText.textContent = `${bookedClasses.length} / ${MAX_CLASSES_PER_SLOT} 班`;
+                        contentDiv.appendChild(statusText);
+                        td.appendChild(contentDiv);
+                        td.onclick = () => handleSlotClick(slotId);
+                    }
+                    tr.appendChild(td);
+                });
+                scheduleBody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function handleSlotClick(slotId) {
+            if (!currentUser || DISABLED_SLOTS.includes(slotId)) return;
+            if (currentUser.role === 'admin') return showModal('提示', '管理員無法預約', 'warning');
+
+            if (openTime > 0 && Date.now() < openTime) {
+                return showModal('預約尚未開放', `系統將於：<b>${new Date(openTime).toLocaleString()}</b> 開放預約。`, 'warning');
+            }
+
+            const inputClass = currentUser.username;
+            const bookedClasses = scheduleData[slotId] || [];
+
+            if (bookedClasses.length >= MAX_CLASSES_PER_SLOT) return showModal('時段已滿', '此節課已達上限。', 'warning');
+            if (registeredClasses.has(inputClass)) return showModal('重複預約', `一班限預約一節，如需更改請先取消原預約。`, 'warning');
+
+            if (!scheduleData[slotId]) scheduleData[slotId] = [];
+            scheduleData[slotId].push({ className: inputClass, teacherId: currentUser.username, teacherName: currentUser.name });
+            registeredClasses.set(inputClass, slotId);
+            
+            renderTable();
+            saveScheduleToDB();
+        }
+
+        function confirmRemoveBooking(className, slotId) {
+            const [dIndex, pIndex] = slotId.split('-');
+            document.getElementById('modalTitle').textContent = '取消預約確認';
+            document.getElementById('modalMessage').innerHTML = `確定取消 <b>${className}</b> 在 <b>${DAYS[dIndex]} 第 ${PERIODS[pIndex].name} 節</b> 的預約嗎？`;
+            document.getElementById('modalIconContainer').className = 'w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-red-100 text-red-600';
+            document.getElementById('modalIconContainer').innerHTML = '<i data-lucide="trash-2" class="w-6 h-6"></i>';
+            document.getElementById('modalCancelBtn').classList.remove('hidden');
+            const okBtn = document.getElementById('modalOkBtn');
+            okBtn.className = 'px-5 py-2.5 rounded-lg font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors';
+            okBtn.textContent = '確定取消';
+            okBtn.onclick = () => { removeBooking(className, slotId); closeModal(); };
+            document.getElementById('modalCancelBtn').onclick = closeModal;
+            document.getElementById('messageModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function removeBooking(className, slotId) {
+            if (scheduleData[slotId]) {
+                scheduleData[slotId] = scheduleData[slotId].filter(b => b.className !== className);
+                if (scheduleData[slotId].length === 0) delete scheduleData[slotId];
+            }
+            registeredClasses.delete(className);
+            renderTable();
+            saveScheduleToDB();
+        }
+
+        function showModal(title, message, type = 'info') {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').innerHTML = message;
+            document.getElementById('modalCancelBtn').classList.add('hidden');
+            const okBtn = document.getElementById('modalOkBtn');
+            okBtn.textContent = '我知道了';
+            
+            const iconContainer = document.getElementById('modalIconContainer');
+            if (type === 'success') {
+                iconContainer.className = 'w-12 h-12 rounded-full flex bg-emerald-100 text-emerald-600 justify-center items-center shrink-0';
+                iconContainer.innerHTML = '<i data-lucide="check-circle" class="w-6 h-6"></i>';
+                okBtn.className = 'px-5 py-2.5 rounded-lg font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors';
+            } else if (type === 'error' || type === 'warning') {
+                iconContainer.className = 'w-12 h-12 rounded-full flex bg-amber-100 text-amber-600 justify-center items-center shrink-0';
+                iconContainer.innerHTML = '<i data-lucide="alert-triangle" class="w-6 h-6"></i>';
+                okBtn.className = 'px-5 py-2.5 rounded-lg font-bold text-white bg-amber-500 hover:bg-amber-600 transition-colors';
+            } else {
+                iconContainer.className = 'w-12 h-12 rounded-full flex bg-blue-100 text-blue-600 justify-center items-center shrink-0';
+                iconContainer.innerHTML = '<i data-lucide="info" class="w-6 h-6"></i>';
+                okBtn.className = 'px-5 py-2.5 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors';
+            }
+            okBtn.onclick = closeModal;
+            document.getElementById('messageModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() { document.getElementById('messageModal').classList.add('hidden'); }
+
+        init();
+    </script>
+</body>
+</html>
